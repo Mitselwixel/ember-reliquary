@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Reliquary — a roguelike deckbuilder</title>
+<meta name="description" content="Descend a flooded clocktower as its last bell-ringer. Build a deck of chimes and embers, read enemy intents, and ring the Sunken Bell true.">
+<link rel="stylesheet" href="src/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 8 a8 8 0 1 1 .1 0 M28 78 Q30 40 50 34 Q70 40 72 78 L80 88 L20 88Z' fill='%23ffb347'/%3E%3Ccircle cx='50' cy='94' r='5' fill='%23ffb347'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand" title="Ember Reliquary">
+      <span class="brand-bell" aria-hidden="true">🔔</span>
+      <span class="brand-name">Ember Reliquary</span>
+    </div>
+    <div id="run-stats" class="run-stats" aria-live="polite"></div>
+    <div id="relic-bar" class="relic-bar" aria-label="Relics"></div>
+    <div class="topbar-actions">
+      <button id="deck-btn" class="chip-btn" type="button" title="View your deck">🂠 Deck <span id="deck-count">10</span></button>
+      <button id="mute-btn" class="chip-btn" type="button" title="Toggle sound" aria-pressed="false">🔊</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <!-- Title -->
+    <section id="screen-title" class="screen">
+      <div class="title-scene" aria-hidden="true">
+        <div class="title-moon"></div>
+        <div class="title-tower">
+          <div class="tower-belfry"><span class="tower-bell">🔔</span></div>
+          <div class="tower-body">
+            <span class="tower-window w1"></span>
+            <span class="tower-window w2"></span>
+            <span class="tower-window w3"></span>
+            <span class="tower-window w4"></span>
+          </div>
+        </div>
+        <div class="title-water"></div>
+        <div class="ember-field" id="ember-field"></div>
+      </div>
+      <div class="title-card">
+        <h1 class="game-title">Ember<br>Reliquary</h1>
+        <p class="tagline">The tower is flooding. The bells are drowning.<br>
+        You are the last ringer — descend, and ring the Sunken Bell true.</p>
+        <div class="how-to">
+          <div><span>🃏</span><p><strong>Play cards</strong> with 3 energy a turn. Click a card, then an enemy. Keys <kbd>1</kbd>–<kbd>9</kbd> select, <kbd>E</kbd> ends turn.</p></div>
+          <div><span>⚔️</span><p><strong>Read intents</strong> above each enemy — attack, block, buff or curse — and answer before they act.</p></div>
+          <div><span>🗺️</span><p><strong>Choose your descent</strong> through battles, elites, shops, rests and strange flooded rooms. The boss waits at the bottom.</p></div>
+        </div>
+        <div class="title-actions">
+          <button id="start-btn" class="big-btn" type="button">🔔 Start Run</button>
+          <label class="seed-box">Seed
+            <input id="seed-input" type="number" min="0" step="1" aria-label="Run seed">
+          </label>
+          <button id="random-seed-btn" class="chip-btn" type="button" title="Random seed">🎲</button>
+        </div>
+        <p class="title-foot">Same seed, same tower. Every run is a fresh deck.</p>
+      </div>
+    </section>
+
+    <!-- Map -->
+    <section id="screen-map" class="screen hidden">
+      <div class="map-head">
+        <h2 id="map-title">The Descent</h2>
+        <p id="map-sub">Choose your next room.</p>
+        <div class="map-legend">
+          <span>⚔️ Battle</span><span>💀 Elite</span><span>🔥 Rest</span>
+          <span>🛒 Shop</span><span>❓ Event</span><span>💎 Treasure</span><span>🔔 Boss</span>
+        </div>
+      </div>
+      <div id="map-scroll">
+        <div id="map-board">
+          <svg id="map-edges" aria-hidden="true"></svg>
+          <div id="map-nodes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Combat -->
+    <section id="screen-combat" class="screen hidden">
+      <div class="combat-scene" aria-hidden="true">
+        <div class="scene-arches"></div>
+        <div class="scene-water"></div>
+        <div class="scene-glow"></div>
+      </div>
+      <div id="turn-banner" class="turn-banner hidden"></div>
+      <div id="combat-top">
+        <div id="player-panel"></div>
+        <div id="enemy-row"></div>
+      </div>
+      <div id="combat-mid">
+        <div id="pile-draw" class="pile" title="Draw pile — click to view">
+          <div class="pile-card back"></div><span class="pile-count" id="draw-count">0</span><span class="pile-label">Draw</span>
+        </div>
+        <div id="combat-log" aria-live="polite"></div>
+        <div id="pile-right">
+          <div id="pile-discard" class="pile" title="Discard pile — click to view">
+            <div class="pile-card discard"></div><span class="pile-count" id="discard-count">0</span><span class="pile-label">Discard</span>
+          </div>
+          <div id="pile-exhaust" class="pile" title="Exhaust pile — click to view">
+            <div class="pile-card exhaust"></div><span class="pile-count" id="exhaust-count">0</span><span class="pile-label">Exhaust</span>
+          </div>
+        </div>
+      </div>
+      <div id="combat-bottom">
+        <div id="energy-orb" title="Energy">
+          <span id="energy-num">3</span><span class="energy-max" id="energy-max">/3</span>
+          <span class="energy-label">Energy</span>
+        </div>
+        <div id="hand" role="listbox" aria-label="Your hand"></div>
+        <button id="end-turn-btn" class="end-turn" type="button">End Turn<br><small>(E)</small></button>
+      </div>
+      <div id="fx-layer" aria-hidden="true"></div>
+    </section>
+
+    <!-- Generic room: reward / shop / rest / event / treasure / end -->
+    <section id="screen-room" class="screen hidden">
+      <div id="room-content"></div>
+    </section>
+  </main>
+
+  <div id="modal-backdrop" class="hidden">
+    <div id="modal" role="dialog" aria-modal="true">
+      <div id="modal-head">
+        <h3 id="modal-title">Deck</h3>
+        <button id="modal-close" class="chip-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden" role="status"></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
